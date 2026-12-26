@@ -1,0 +1,29 @@
+package learning.gen.ai.compenent;
+
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+
+public class Test  {
+
+    private final List<String> documentList = List.of("Employees receive 24 days of paid leave per year.",
+            "Employees work from the office on Tuesday, Wednesday and Thursday.",
+            "Monday and Friday are optional work-from-home days.",
+            "Employees receive Rs 3000 per month for gym reimbursement.",
+            "Employees can claim Rs 2000 per month for home internet.",
+            "Employees have a 90 day notice period.");
+
+    private final EmbeddingModel embeddingModel;
+
+    public Test(EmbeddingModel embeddingModel) {
+        this.embeddingModel = embeddingModel;
+    }
+
+//    @Override
+    public void run(String... args) throws Exception {
+        List<float[]> embed = embeddingModel.embed(documentList);
+        System.out.println("Size of Embedded Docs"+ embed.size());
+    }
+}

@@ -1,0 +1,12 @@
+.git
+.gitignore
+.gitattributes
+.idea
+.vscode
+target
+doc
+HELP.md
+*.md
+*.mp3
+*.log
+.env

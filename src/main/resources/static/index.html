@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Revision — YouTube Video RAG</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-hover: #273449;
+            --border: #334155;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --success: #34d399;
+            --danger: #f87171;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1180px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        header h1 {
+            font-size: 1.4rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        header p {
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        .ingest-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 8px 12px;
+            border-radius: 10px;
+        }
+
+        .ingest-bar select {
+            background: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 0.85rem;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px;
+        }
+
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .video-wrapper iframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+
+        .now-playing {
+            margin-top: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        .ask-form {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .ask-form input {
+            flex: 1;
+            background: var(--bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        .ask-form input:focus {
+            border-color: var(--accent);
+        }
+
+        button {
+            background: var(--accent);
+            color: #0b1120;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 16px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.15s, opacity 0.15s;
+            white-space: nowrap;
+        }
+
+        button:hover {
+            background: var(--accent-hover);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        button.secondary {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 6px 12px;
+            font-size: 0.82rem;
+        }
+
+        button.secondary:hover {
+            background: var(--surface-hover);
+        }
+
+        .suggestions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 12px;
+        }
+
+        .chip {
+            background: var(--bg);
+            color: var(--muted);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 5px 11px;
+            font-size: 0.78rem;
+            font-weight: 500;
+        }
+
+        .chip:hover {
+            background: var(--surface-hover);
+            color: var(--text);
+        }
+
+        .status {
+            margin-top: 10px;
+            font-size: 0.85rem;
+            min-height: 1.2em;
+        }
+
+        .status.ok { color: var(--success); }
+        .status.err { color: var(--danger); }
+        .status.muted { color: var(--muted); }
+
+        .section-title {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        .answer-box {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            white-space: pre-wrap;
+            font-size: 0.94rem;
+            min-height: 76px;
+        }
+
+        .jump-row {
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(56, 189, 248, 0.14);
+            color: var(--accent);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            padding: 3px 9px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-variant-numeric: tabular-nums;
+            font-weight: 600;
+        }
+
+        .matches {
+            margin-top: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 410px;
+            overflow-y: auto;
+        }
+
+        .match-item {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 11px 12px;
+            cursor: pointer;
+            transition: border-color 0.15s, background 0.15s;
+        }
+
+        .match-item:hover {
+            border-color: var(--accent);
+            background: #131f36;
+        }
+
+        .match-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 0.8rem;
+        }
+
+        .match-score {
+            color: var(--muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .match-text {
+            font-size: 0.84rem;
+            color: #cbd5e1;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .empty {
+            color: var(--muted);
+            font-size: 0.86rem;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>AI Revision Video Assistant</h1>
+            <p>Ask any question about the lecture to get an answer and jump straight to the exact timestamp.</p>
+        </div>
+        <div class="ingest-bar">
+            <select id="sourceSelect" aria-label="Transcript source">
+                <option value="transcription.json">transcription.json</option>
+                <option value="hinglish_transcription.json">hinglish_transcription.json</option>
+            </select>
+            <button id="ingestBtn" class="secondary" type="button">Ingest to Qdrant</button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <div class="card">
+            <div class="video-wrapper">
+                <iframe
+                    id="ytPlayer"
+                    src="https://www.youtube.com/embed/sPounA3bkJk?rel=0"
+                    title="AI Revision Lecture"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowfullscreen>
+                </iframe>
+            </div>
+            <div class="now-playing">
+                <span id="activeSourceLabel">Active transcript: loading...</span>
+                <span id="currentJumpLabel"></span>
+            </div>
+
+            <form id="askForm" class="ask-form">
+                <input
+                    id="questionInput"
+                    type="text"
+                    placeholder="Ask anything about the video (e.g., What is temperature in LLM?)"
+                    required
+                />
+                <button id="askBtn" type="submit">Ask</button>
+            </form>
+
+            <div class="suggestions">
+                <button class="chip" type="button">What is temperature in LLM?</button>
+                <button class="chip" type="button">Explain system and user role</button>
+                <button class="chip" type="button">What is RAG and why do we need it?</button>
+                <button class="chip" type="button">What is MCP?</button>
+                <button class="chip" type="button">What are guardrails?</button>
+            </div>
+
+            <div id="statusMsg" class="status muted"></div>
+        </div>
+
+        <div class="card">
+            <div class="section-title">Answer</div>
+            <div id="answerBox" class="answer-box">Ask a question to search the transcript and jump to the matching moment in the video.</div>
+            <div class="jump-row">
+                <button id="jumpTopBtn" type="button" style="display: none;">Play at 00:00</button>
+                <span id="topTimestampBadge" class="badge" style="display: none;"></span>
+            </div>
+
+            <div class="section-title" style="margin-top: 20px;">Matched Moments (click to play)</div>
+            <div id="matchesList" class="matches">
+                <p class="empty">No results yet.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let videoId = "sPounA3bkJk";
+    let topStartSeconds = null;
+
+    const ytPlayer = document.getElementById("ytPlayer");
+    const sourceSelect = document.getElementById("sourceSelect");
+    const ingestBtn = document.getElementById("ingestBtn");
+    const askForm = document.getElementById("askForm");
+    const askBtn = document.getElementById("askBtn");
+    const questionInput = document.getElementById("questionInput");
+    const statusMsg = document.getElementById("statusMsg");
+    const answerBox = document.getElementById("answerBox");
+    const jumpTopBtn = document.getElementById("jumpTopBtn");
+    const topTimestampBadge = document.getElementById("topTimestampBadge");
+    const matchesList = document.getElementById("matchesList");
+    const activeSourceLabel = document.getElementById("activeSourceLabel");
+    const currentJumpLabel = document.getElementById("currentJumpLabel");
+
+    function formatTime(seconds) {
+        const total = Math.max(0, Math.floor(seconds || 0));
+        const m = String(Math.floor(total / 60)).padStart(2, "0");
+        const s = String(total % 60).padStart(2, "0");
+        return `${m}:${s}`;
+    }
+
+    function setStatus(text, kind = "muted") {
+        statusMsg.textContent = text;
+        statusMsg.className = `status ${kind}`;
+    }
+
+    function playAt(seconds) {
+        const sec = Math.max(0, Math.floor(seconds || 0));
+        ytPlayer.src = `https://www.youtube.com/embed/${videoId}?start=${sec}&autoplay=1&rel=0`;
+        currentJumpLabel.textContent = `Jumped to ${formatTime(sec)}`;
+    }
+
+    async function loadConfig() {
+        try {
+            const res = await fetch("/api/audio/config");
+            if (!res.ok) return;
+            const cfg = await res.json();
+            if (cfg.videoId) videoId = cfg.videoId;
+            if (cfg.activeSource) {
+                sourceSelect.value = cfg.activeSource;
+                activeSourceLabel.textContent = `Active transcript: ${cfg.activeSource}`;
+            }
+        } catch (_) {
+            activeSourceLabel.textContent = `Active transcript: ${sourceSelect.value}`;
+        }
+    }
+
+    ingestBtn.addEventListener("click", async () => {
+        const src = sourceSelect.value;
+        ingestBtn.disabled = true;
+        setStatus(`Chunking, embedding & ingesting ${src} into Qdrant...`);
+        try {
+            const res = await fetch(`/api/audio/ingest?source=${encodeURIComponent(src)}`, {
+                method: "POST"
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message || "Ingestion failed");
+            activeSourceLabel.textContent = `Active transcript: ${data.activeSource}`;
+            setStatus(data.message, "ok");
+        } catch (err) {
+            setStatus(`Ingest error: ${err.message}`, "err");
+        } finally {
+            ingestBtn.disabled = false;
+        }
+    });
+
+    jumpTopBtn.addEventListener("click", () => {
+        if (topStartSeconds !== null) {
+            playAt(topStartSeconds);
+        }
+    });
+
+    document.querySelectorAll(".chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+            questionInput.value = btn.textContent;
+            askForm.requestSubmit();
+        });
+    });
+
+    askForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const message = questionInput.value.trim();
+        if (!message) return;
+
+        askBtn.disabled = true;
+        setStatus("Searching Qdrant & asking LLM...");
+        answerBox.textContent = "Thinking...";
+        jumpTopBtn.style.display = "none";
+        topTimestampBadge.style.display = "none";
+        matchesList.innerHTML = `<p class="empty">Searching transcript...</p>`;
+
+        try {
+            const res = await fetch("/api/audio/ask?topK=4", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message || "Request failed");
+
+            if (data.videoId) videoId = data.videoId;
+            if (data.activeSource) {
+                activeSourceLabel.textContent = `Active transcript: ${data.activeSource}`;
+            }
+
+            answerBox.textContent = data.answer || "No answer returned.";
+
+            if (data.startTime !== null && data.startTime !== undefined) {
+                topStartSeconds = data.startTime;
+                const label = data.timestampLabel || formatTime(data.startTime);
+                jumpTopBtn.textContent = `Play at ${label}`;
+                jumpTopBtn.style.display = "inline-block";
+                topTimestampBadge.textContent = `${label} – ${formatTime(data.endTime)}`;
+                topTimestampBadge.style.display = "inline-block";
+                playAt(data.startTime);
+                setStatus(`Found ${data.matchCount} matching chunks — playing from ${label}.`, "ok");
+            } else {
+                topStartSeconds = null;
+                setStatus("No transcript matches found. Click 'Ingest to Qdrant' first.", "err");
+            }
+
+            if (!data.matches || data.matches.length === 0) {
+                matchesList.innerHTML = `<p class="empty">No matching transcript chunks.</p>`;
+            } else {
+                matchesList.innerHTML = "";
+                data.matches.forEach(m => {
+                    const item = document.createElement("div");
+                    item.className = "match-item";
+                    const range = `${formatTime(m.startTime)} – ${formatTime(m.endTime)}`;
+                    const score = typeof m.score === "number" ? m.score.toFixed(3) : "-";
+                    item.innerHTML = `
+                        <div class="match-head">
+                            <span class="badge">▶ ${range}</span>
+                            <span class="match-score">score: ${score}</span>
+                        </div>
+                        <div class="match-text"></div>
+                    `;
+                    item.querySelector(".match-text").textContent = m.text || "";
+                    item.addEventListener("click", () => playAt(m.startTime));
+                    matchesList.appendChild(item);
+                });
+            }
+        } catch (err) {
+            answerBox.textContent = "Something went wrong while answering your question.";
+            matchesList.innerHTML = `<p class="empty">No results.</p>`;
+            setStatus(`Error: ${err.message}`, "err");
+        } finally {
+            askBtn.disabled = false;
+        }
+    });
+
+    loadConfig();
+</script>
+</body>
+</html>
